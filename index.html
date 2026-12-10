@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BayarPakaiApa — Terima pembayaran token Solana, harga tetap Rupiah</title>
+<meta name="description" content="Penjual menulis harga dalam Rupiah, pembeli membayar pakai token Solana apa pun. Konversi harga real-time dari CoinGecko API, QR Solana Pay siap pindai.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b5138'/%3E%3Ctext x='32' y='42' font-size='30' text-anchor='middle' fill='%23ffd166' font-family='sans-serif' font-weight='bold'%3ERp%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">Rp</span><div><strong>BayarPakaiApa</strong><small>Harga Rupiah, bayar pakai token apa pun</small></div></div>
+  <button id="settingsBtn" class="ghost" type="button">⚙ Pengaturan API</button>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="eyebrow">Untuk warung, kreator &amp; penjual online Indonesia</p>
+    <h1>Pembeli punya token.<br>Kamu tetap terima <span>harga Rupiah.</span></h1>
+    <p class="sub">Tulis harga seperti biasa. BayarPakaiApa menghitung jumlah token dari harga pasar saat ini, lalu membuat QR Solana Pay yang tinggal dipindai wallet pembeli.</p>
+    <div class="steps"><span>1 · Tulis harga Rp</span><span>2 · Pembeli pilih token</span><span>3 · Pindai QR, selesai</span></div>
+  </section>
+
+  <div class="layout">
+    <section class="card form-card" aria-labelledby="buatTagihan">
+      <h2 id="buatTagihan">Buat tagihan</h2>
+      <label>Nama toko / penerima
+        <input id="store" type="text" placeholder="cth. Warung Bu Sari" maxlength="40" autocomplete="organization">
+      </label>
+      <label>Untuk pembayaran apa? <span class="opt">(boleh kosong)</span>
+        <input id="item" type="text" placeholder="cth. Nasi campur + es teh" maxlength="60">
+      </label>
+      <label>Harga dalam Rupiah
+        <div class="money"><span>Rp</span><input id="amountIdr" type="text" inputmode="numeric" placeholder="50.000" value="50.000"></div>
+      </label>
+      <div class="quick">
+        <button type="button" data-idr="10000">10 rb</button>
+        <button type="button" data-idr="25000">25 rb</button>
+        <button type="button" data-idr="50000">50 rb</button>
+        <button type="button" data-idr="100000">100 rb</button>
+        <button type="button" data-idr="250000">250 rb</button>
+      </div>
+      <label>Alamat wallet Solana penerima
+        <input id="recipient" type="text" placeholder="Tempel alamat wallet (bukan seed phrase!)" spellcheck="false" autocomplete="off">
+        <small id="recipientHint" class="hint">Alamat publik aman dibagikan. Jangan pernah memasukkan seed phrase / private key.</small>
+      </label>
+
+      <fieldset>
+        <legend>Pembeli bayar pakai token</legend>
+        <div id="tokenGrid" class="token-grid" role="radiogroup" aria-label="Pilih token pembayaran"></div>
+      </fieldset>
+
+      <div class="custom-token">
+        <label>Token lain? Tempel mint address-nya
+          <div class="row"><input id="customMint" type="text" placeholder="Mint address token Solana" spellcheck="false"><button id="checkCustom" type="button" class="secondary">Cek token</button></div>
+        </label>
+        <p class="hint">Kami cek harga, likuiditas pool, dan pergerakan 24 jam dari data onchain sebelum token dipakai.</p>
+      </div>
+
+      <button id="makeBtn" class="primary" type="button">Buat QR pembayaran</button>
+      <p id="formError" class="error" role="alert"></p>
+      <p class="attrib">Data harga: <a href="https://www.coingecko.com/en/api?utm_source=bayarpakaiapa&utm_medium=referral" target="_blank" rel="noopener">Data powered by CoinGecko</a> · On-chain data powered by <a href="https://www.geckoterminal.com?utm_source=bayarpakaiapa&utm_medium=referral" target="_blank" rel="noopener">GeckoTerminal</a></p>
+    </section>
+
+    <section class="card receipt" aria-labelledby="hasil">
+      <div class="receipt-head"><h2 id="hasil">QR untuk pembeli</h2><span id="liveBadge" class="badge">memuat harga…</span></div>
+      <div id="emptyState" class="empty">
+        <div class="empty-qr" aria-hidden="true"></div>
+        <p>Isi harga &amp; alamat wallet, lalu tekan <strong>Buat QR pembayaran</strong>.</p>
+        <button id="demoBtn" type="button" class="secondary">Coba contoh tagihan</button>
+      </div>
+      <div id="result" hidden>
+        <p class="pay-label" id="payLabel"></p>
+        <p class="pay-amount" id="payAmount"></p>
+        <p class="pay-idr" id="payIdr"></p>
+        <div id="qrBox" class="qr-box" aria-label="QR code Solana Pay"></div>
+        <p class="rate" id="rateLine"></p>
+        <p class="expiry" id="expiryLine"></p>
+        <div class="actions">
+          <button id="copyBtn" type="button" class="secondary">Salin link pembayaran</button>
+          <button id="shareBtn" type="button" class="secondary">Bagikan</button>
+          <button id="refreshBtn" type="button" class="secondary">Hitung ulang harga</button>
+        </div>
+        <details><summary>Lihat link Solana Pay</summary><code id="payUrl"></code></details>
+      </div>
+      <div id="safety" class="safety" hidden></div>
+    </section>
+  </div>
+
+  <section class="card prices">
+    <div class="receipt-head"><h2>Harga token hari ini</h2><button id="reloadPrices" type="button" class="ghost">↻ Perbarui</button></div>
+    <div id="priceTable" class="price-table"></div>
+    <p class="attrib">Data powered by <a href="https://www.coingecko.com?utm_source=bayarpakaiapa&utm_medium=referral" target="_blank" rel="noopener">CoinGecko</a> — harga dalam Rupiah (IDR), diperbarui berkala. Harga token bisa berubah; jumlah pada QR dikunci saat QR dibuat.</p>
+  </section>
+
+  <section class="card history">
+    <div class="receipt-head"><h2>Tagihan terakhir</h2><button id="clearHistory" type="button" class="ghost">Hapus riwayat</button></div>
+    <div id="historyList"><p class="hint">Belum ada tagihan. Riwayat hanya tersimpan di perangkat ini.</p></div>
+  </section>
+
+  <section class="how">
+    <h2>Kenapa aman buat pemula?</h2>
+    <div class="how-grid">
+      <article><h3>Tanpa perantara</h3><p>Uang bergerak langsung dari wallet pembeli ke wallet penjual lewat Solana Pay. BayarPakaiApa tidak pernah memegang dana.</p></article>
+      <article><h3>Harga transparan</h3><p>Kurs token–Rupiah diambil dari CoinGecko API dan ditampilkan terbuka sebelum QR dibuat.</p></article>
+      <article><h3>Cek token dulu</h3><p>Likuiditas pool dan pergerakan harga diterjemahkan jadi bahasa awam: aman, hati-hati, atau sebaiknya jangan.</p></article>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p><strong>BayarPakaiApa</strong> — dibuat untuk Long Tail hackathon (CoinGecko API × Superteam Earn).</p>
+  <p>Data powered by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a> · On-chain data powered by <a href="https://www.geckoterminal.com" target="_blank" rel="noopener">GeckoTerminal</a> · Pembayaran memakai standar terbuka Solana Pay.</p>
+  <p class="hint">Bukan nasihat keuangan. Periksa kembali alamat penerima dan jumlah token di wallet sebelum menyetujui pembayaran.</p>
+</footer>
+
+<dialog id="settingsDialog">
+  <form method="dialog">
+    <h2>Pengaturan API CoinGecko</h2>
+    <p>App berjalan tanpa key memakai endpoint publik (batas pemakaian lebih kecil). Bila kamu punya key sendiri, tempel di sini — key hanya disimpan di browser perangkat ini, tidak pernah dikirim ke server kami dan tidak ada di kode sumber.</p>
+    <label>Jenis key
+      <select id="keyTier"><option value="demo">Demo (gratis)</option><option value="pro">Analyst / Pro</option></select>
+    </label>
+    <label>API key <input id="apiKey" type="password" placeholder="CG-…" autocomplete="off"></label>
+    <div class="actions"><button id="saveKey" type="button" class="primary">Simpan di perangkat ini</button><button id="clearKey" type="button" class="secondary">Hapus key</button><button class="secondary" value="close">Tutup</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+<script src="assets/qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
